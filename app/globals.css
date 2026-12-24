@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #ffffff;
+  --surface: #f4f9ff;
+  --surface-tint: #eaf3ff;
+  --border: #dce8f5;
+  --text: #0f2942;
+  --text-muted: #4b6580;
+  --accent: #1d6ce0;
+  --accent-fg: #ffffff;
+  --answered: #15803d;
+  --flagged: #d97706;
+  --card-shadow: 0 2px 12px -4px rgba(15, 41, 66, 0.06);
+}
+
+.dark {
+  --bg: #0b111b;
+  --surface: #121c2b;
+  --surface-tint: #18263a;
+  --border: #213249;
+  --text: #f1f6fc;
+  --text-muted: #9ab0c9;
+  --accent: #3b82f6;
+  --accent-fg: #ffffff;
+  --answered: #22c55e;
+  --flagged: #f59e0b;
+  --card-shadow: 0 2px 12px -4px rgba(0, 0, 0, 0.35);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--text);
+    scroll-behavior: smooth;
+    font-size: 16px;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    background-color: rgba(29, 108, 224, 0.18);
+  }
+
+  * {
+    border-color: var(--border);
+  }
+}
+
+.font-display {
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+.card-elevated {
+  box-shadow: var(--card-shadow);
+}
+
+.reading-measure {
+  max-width: 70ch;
+  line-height: 1.75;
+}
