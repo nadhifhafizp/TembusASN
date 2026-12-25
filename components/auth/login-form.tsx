@@ -1,13 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, LogIn, UserPlus } from "lucide-react";
+import { ArrowRight, Loader2, LogIn, Mail, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useActionLock } from "@/hooks/use-action-lock";
 import {
+  resendVerificationEmail,
   signInWithEmail,
   signUpWithEmail,
+  type AuthActionResult,
 } from "@/lib/actions/auth";
 import {
   CPNS_FORMATIONS,
@@ -16,7 +18,7 @@ import {
 } from "@/lib/formations";
 
 const selectClass =
-  "flex h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1 text-sm text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-[15px] text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50";
 
 interface LoginFormProps {
   nextPath: string;
@@ -25,29 +27,56 @@ interface LoginFormProps {
 
 export function LoginForm({ nextPath, initialError }: LoginFormProps) {
   const [mode, setMode] = React.useState<"login" | "register">("login");
+  const [email, setEmail] = React.useState("");
   const [error, setError] = React.useState<string | null>(initialError ?? null);
+  const [errorCode, setErrorCode] =
+    React.useState<AuthActionResult["code"]>(undefined);
   const [message, setMessage] = React.useState<string | null>(null);
   const { isLocked, run } = useActionLock();
+
+  function switchMode(nextMode: "login" | "register") {
+    setMode(nextMode);
+    setError(null);
+    setErrorCode(undefined);
+    setMessage(null);
+  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     formData.set("next", nextPath);
     setError(null);
+    setErrorCode(undefined);
     setMessage(null);
 
     void run(async () => {
       const action = mode === "login" ? signInWithEmail : signUpWithEmail;
       const result = await action(formData);
       if (result?.error) setError(result.error);
+      if (result?.code) setErrorCode(result.code);
       if (result?.message) setMessage(result.message);
     });
   }
 
+  function handleResendVerification() {
+    setError(null);
+    setMessage(null);
+
+    void run(async () => {
+      const result = await resendVerificationEmail(email);
+      if (result.error) setError(result.error);
+      if (result.code) setErrorCode(result.code);
+      if (result.message) {
+        setErrorCode(undefined);
+        setMessage(result.message);
+      }
+    });
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div
-        className="grid grid-cols-2 rounded-md border border-[var(--border)] bg-[var(--bg)] p-1"
+        className="grid grid-cols-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1"
         role="tablist"
         aria-label="Pilih mode autentikasi"
       >
@@ -55,14 +84,10 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
           type="button"
           role="tab"
           aria-selected={mode === "login"}
-          onClick={() => {
-            setMode("login");
-            setError(null);
-            setMessage(null);
-          }}
-          className={`h-8 rounded text-xs font-medium transition-colors ${
+          onClick={() => switchMode("login")}
+          className={`h-10 rounded-xl text-sm font-semibold transition-colors ${
             mode === "login"
-              ? "bg-[var(--surface)] text-[var(--text)] border border-[var(--border)]"
+              ? "bg-[var(--bg)] text-[var(--text)] border border-[var(--border)]"
               : "text-[var(--text-muted)] hover:text-[var(--text)]"
           }`}
         >
@@ -72,14 +97,10 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
           type="button"
           role="tab"
           aria-selected={mode === "register"}
-          onClick={() => {
-            setMode("register");
-            setError(null);
-            setMessage(null);
-          }}
-          className={`h-8 rounded text-xs font-medium transition-colors ${
+          onClick={() => switchMode("register")}
+          className={`h-10 rounded-xl text-sm font-semibold transition-colors ${
             mode === "register"
-              ? "bg-[var(--surface)] text-[var(--text)] border border-[var(--border)]"
+              ? "bg-[var(--bg)] text-[var(--text)] border border-[var(--border)]"
               : "text-[var(--text-muted)] hover:text-[var(--text)]"
           }`}
         >
@@ -90,26 +111,73 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
       {error ? (
         <div
           role="alert"
-          className="rounded-md border border-red-600/30 bg-red-600/10 px-3 py-2 text-xs text-red-700 dark:text-red-400"
+          className="rounded-xl border border-red-600/30 bg-red-600/10 px-3.5 py-3 text-sm text-red-700 dark:text-red-400 space-y-2"
         >
-          {error}
+          <p>{error}</p>
+          {errorCode === "email_exists" && mode === "register" ? (
+            <button
+              type="button"
+              onClick={() => switchMode("login")}
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)] hover:underline"
+            >
+              Pindah ke halaman Masuk
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+          {errorCode === "email_not_confirmed" ? (
+            <button
+              type="button"
+              disabled={isLocked}
+              onClick={handleResendVerification}
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)] hover:underline disabled:opacity-50"
+            >
+              <Mail className="h-3.5 w-3.5" />
+              Kirim ulang email verifikasi
+            </button>
+          ) : null}
         </div>
       ) : null}
 
       {message ? (
         <div
           role="status"
-          className="rounded-md border border-green-600/30 bg-green-600/10 px-3 py-2 text-xs text-green-700 dark:text-green-400"
+          className="rounded-xl border border-green-600/30 bg-green-600/10 px-3.5 py-3 text-sm text-green-700 dark:text-green-400"
         >
           {message}
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {mode === "register" ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="username"
+              className="text-sm font-semibold text-[var(--text)]"
+            >
+              Username
+            </label>
+            <Input
+              id="username"
+              name="username"
+              type="text"
+              autoComplete="username"
+              placeholder="Misal: nadhif_asn"
+              minLength={3}
+              maxLength={24}
+              required
+              disabled={isLocked}
+            />
+            <p className="text-xs text-[var(--text-muted)]">
+              3-24 karakter (huruf, angka, titik, underscore, atau strip).
+              Tampil di dashboard dan papan peringkat.
+            </p>
+          </div>
+        ) : null}
+
         <div className="space-y-1.5">
           <label
             htmlFor="email"
-            className="text-xs font-medium text-[var(--text)]"
+            className="text-sm font-semibold text-[var(--text)]"
           >
             Email
           </label>
@@ -119,6 +187,8 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
             type="email"
             autoComplete="email"
             placeholder="nama@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
             disabled={isLocked}
           />
@@ -127,7 +197,7 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
         <div className="space-y-1.5">
           <label
             htmlFor="password"
-            className="text-xs font-medium text-[var(--text)]"
+            className="text-sm font-semibold text-[var(--text)]"
           >
             Password
           </label>
@@ -146,16 +216,15 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
         </div>
 
         {mode === "register" ? (
-          <div className="space-y-3 pt-2 border-t border-[var(--border)]">
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">
-              Target Formasi CPNS (untuk menyesuaikan latihan SKB &amp; Passing
-              Grade)
+          <div className="space-y-3.5 pt-3 border-t border-[var(--border)]">
+            <p className="text-xs font-medium text-[var(--text-muted)]">
+              Target Formasi CPNS (menyesuaikan latihan SKB &amp; ambang batas)
             </p>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="track_type"
-                className="text-xs font-medium text-[var(--text)]"
+                className="text-sm font-semibold text-[var(--text)]"
               >
                 Jalur Kebutuhan
               </label>
@@ -177,7 +246,7 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
             <div className="space-y-1.5">
               <label
                 htmlFor="formation_code"
-                className="text-xs font-medium text-[var(--text)]"
+                className="text-sm font-semibold text-[var(--text)]"
               >
                 Jabatan / Formasi Target (Sesuai SSCASN)
               </label>
@@ -206,7 +275,7 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
             <div className="space-y-1.5">
               <label
                 htmlFor="target_role"
-                className="text-xs font-medium text-[var(--text)]"
+                className="text-sm font-semibold text-[var(--text)]"
               >
                 Instansi / Jabatan Target (opsional)
               </label>
@@ -223,16 +292,17 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
 
         <Button
           type="submit"
-          variant="secondary"
+          variant="primary"
+          size="lg"
           className="w-full"
           disabled={isLocked}
         >
           {isLocked ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4.5 w-4.5 animate-spin" />
           ) : mode === "login" ? (
-            <LogIn className="h-4 w-4" />
+            <LogIn className="h-4.5 w-4.5" />
           ) : (
-            <UserPlus className="h-4 w-4" />
+            <UserPlus className="h-4.5 w-4.5" />
           )}
           {mode === "login" ? "Masuk dengan Email" : "Buat Akun"}
         </Button>

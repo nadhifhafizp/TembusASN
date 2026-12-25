@@ -11,8 +11,8 @@ import {
   Loader2,
   LogOut,
   Menu,
-  Target,
   Trophy,
+  UserCog,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
@@ -39,9 +39,10 @@ const mobileIconMap: Record<
 interface AppShellProps {
   children: React.ReactNode;
   userEmail?: string | null;
+  userName?: string | null;
 }
 
-export function AppShell({ children, userEmail }: AppShellProps) {
+export function AppShell({ children, userEmail, userName }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const { isLocked: isSigningOut, run: runSignOut } = useActionLock();
   const pathname = usePathname();
@@ -49,22 +50,35 @@ export function AppShell({ children, userEmail }: AppShellProps) {
   const currentItem = APP_NAV_ITEMS.find(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
   );
+  const pageTitle =
+    pathname === "/profile"
+      ? "Pengaturan Profil"
+      : (currentItem?.label ?? "TembusASN");
+  const displayLabel =
+    userName?.trim() || (userEmail ? userEmail.split("@")[0] : null);
 
   const footerContent = (
     <div className="p-3.5 border-t border-[var(--border)] space-y-2.5">
-      {userEmail ? (
-        <div className="flex items-center justify-between gap-2 px-1.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="h-8 w-8 shrink-0 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold flex items-center justify-center uppercase">
-              {userEmail.charAt(0)}
+      {userEmail && displayLabel ? (
+        <div className="flex items-center justify-between gap-2 px-1">
+          <Link
+            href="/profile"
+            onClick={() => setDrawerOpen(false)}
+            className="flex items-center gap-2.5 min-w-0 rounded-xl p-1 -m-1 hover:bg-[var(--bg)] transition-colors"
+            title="Buka Pengaturan Profil"
+          >
+            <span className="h-9 w-9 shrink-0 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-sm font-bold flex items-center justify-center uppercase">
+              {displayLabel.charAt(0)}
             </span>
-            <span
-              className="text-sm font-medium text-[var(--text)] truncate"
-              title={userEmail}
-            >
-              {userEmail.split("@")[0]}
-            </span>
-          </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[var(--text)] truncate leading-tight">
+                {displayLabel}
+              </p>
+              <p className="text-xs text-[var(--text-muted)] truncate leading-tight mt-0.5">
+                {userEmail}
+              </p>
+            </div>
+          </Link>
           <ThemeToggle />
         </div>
       ) : null}
@@ -82,8 +96,8 @@ export function AppShell({ children, userEmail }: AppShellProps) {
                   : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]"
               )}
             >
-              <Target className="h-4 w-4" />
-              Target Formasi
+              <UserCog className="h-4 w-4" />
+              Pengaturan Profil
             </Link>
             <Button
               type="button"
@@ -179,9 +193,7 @@ export function AppShell({ children, userEmail }: AppShellProps) {
             >
               <Menu className="h-5 w-5" />
             </Button>
-            <p className="text-base font-bold truncate">
-              {currentItem?.label ?? "TembusASN"}
-            </p>
+            <p className="text-base font-bold truncate">{pageTitle}</p>
           </div>
 
           <div className="flex items-center gap-2.5">

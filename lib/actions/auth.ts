@@ -4,10 +4,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getFormationByCode, isValidTrackType } from "@/lib/formations";
 import { createClient } from "@/lib/supabase/server";
+import { validateUsername } from "@/lib/username";
 
 export interface AuthActionResult {
   error?: string;
   message?: string;
+  code?: "email_exists" | "email_not_confirmed" | "rate_limited";
 }
 
 /**
@@ -20,10 +22,53 @@ function sanitizeNextPath(rawPath: string | null | undefined): string {
   return rawPath;
 }
 
+function isDuplicateEmailError(err: {
+  code?: string;
+  message?: string;
+}): boolean {
+  const code = (err.code ?? "").toLowerCase();
+  const msg = (err.message ?? "").toLowerCase();
+  return (
+    code === "user_already_exists" ||
+    code === "email_exists" ||
+    msg.includes("already registered") ||
+    msg.includes("already been registered") ||
+    msg.includes("already exists")
+  );
+}
+
+function isRateLimitError(err: {
+  code?: string;
+  message?: string;
+  status?: number;
+}): boolean {
+  const code = (err.code ?? "").toLowerCase();
+  const msg = (err.message ?? "").toLowerCase();
+  return (
+    err.status === 429 ||
+    code.includes("rate_limit") ||
+    msg.includes("rate limit")
+  );
+}
+
+async function resolveOrigin(): Promise<string> {
+  const headerList = await headers();
+  const origin = headerList.get("origin");
+  if (origin) return origin;
+
+  const host = headerList.get("x-forwarded-host") ?? headerList.get("host");
+  const proto = headerList.get("x-forwarded-proto") ?? "https";
+  if (host) return `${proto}://${host}`;
+
+  return "http://localhost:3000";
+}
+
 export async function signInWithEmail(
   formData: FormData
 ): Promise<AuthActionResult> {
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   const password = String(formData.get("password") ?? "");
   const nextPath = sanitizeNextPath(String(formData.get("next") ?? ""));
 
@@ -42,6 +87,22 @@ export async function signInWithEmail(
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
+    const lowerMsg = error.message.toLowerCase();
+    if (error.code === "email_not_confirmed" || lowerMsg.includes("email not confirmed")) {
+      return {
+        code: "email_not_confirmed",
+        error:
+          "Email kamu belum diverifikasi. Cek inbox atau folder spam lalu klik tautan verifikasi terlebih dahulu.",
+      };
+    }
+
+    if (isRateLimitError(error)) {
+      return {
+        code: "rate_limited",
+        error: "Terlalu banyak percobaan masuk. Tunggu beberapa saat lalu coba lagi.",
+      };
+    }
+
     return {
       error:
         error.message === "Invalid login credentials"
@@ -56,7 +117,10 @@ export async function signInWithEmail(
 export async function signUpWithEmail(
   formData: FormData
 ): Promise<AuthActionResult> {
-  const email = String(formData.get("email") ?? "").trim();
+  const usernameCheck = validateUsername(String(formData.get("username") ?? ""));
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   const password = String(formData.get("password") ?? "");
   const trackRaw = String(formData.get("track_type") ?? "umum").trim();
   const formationCode = String(formData.get("formation_code") ?? "").trim();
@@ -66,6 +130,10 @@ export async function signUpWithEmail(
   const targetRole = String(formData.get("target_role") ?? "")
     .trim()
     .slice(0, 120);
+
+  if (!usernameCheck.ok) {
+    return { error: usernameCheck.error ?? "Username tidak valid." };
+  }
 
   if (!email || !password) {
     return { error: "Email dan password wajib diisi." };
@@ -81,6 +149,7 @@ export async function signUpWithEmail(
   }
 
   const trackType = isValidTrackType(trackRaw) ? trackRaw : "umum";
+  const username = usernameCheck.value;
 
   let supabase;
   try {
@@ -90,8 +159,7 @@ export async function signUpWithEmail(
     return { error: `[auth/signUp] ${message}` };
   }
 
-  const headerList = await headers();
-  const origin = headerList.get("origin") ?? "http://localhost:3000";
+  const origin = await resolveOrigin();
 
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -99,6 +167,8 @@ export async function signUpWithEmail(
     options: {
       emailRedirectTo: `${origin}/auth/callback`,
       data: {
+        username,
+        full_name: username,
         track_type: trackType,
         formation_code: formation.code,
         target_agency: targetAgency,
@@ -108,28 +178,120 @@ export async function signUpWithEmail(
   });
 
   if (error) {
+    if (isDuplicateEmailError(error)) {
+      return {
+        code: "email_exists",
+        error:
+          "Email ini sudah terdaftar. Silakan masuk dengan akun yang sudah ada.",
+      };
+    }
+
+    if (isRateLimitError(error)) {
+      return {
+        code: "rate_limited",
+        error:
+          "Terlalu banyak permintaan pendaftaran. Tunggu beberapa menit lalu coba lagi.",
+      };
+    }
+
     return { error: `[auth/signUp] Gagal mendaftar: ${error.message}` };
+  }
+
+  // Saat Confirm Email aktif di Supabase, email duplikat mengembalikan user
+  // dengan identities kosong ([]) dan tanpa mengirim email verifikasi baru.
+  if (
+    data.user &&
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    return {
+      code: "email_exists",
+      error:
+        "Email ini sudah terdaftar. Silakan masuk menggunakan akun kamu yang sudah ada.",
+    };
   }
 
   // Jika konfirmasi email dimatikan di Supabase, sesi langsung aktif.
   if (data.session && data.user) {
-    await supabase.from("user_profiles").upsert(
+    const now = new Date().toISOString();
+    const firstUpsert = await supabase.from("user_profiles").upsert(
       {
         user_id: data.user.id,
+        display_name: username,
         track_type: trackType,
         formation_code: formation.code,
         target_agency: targetAgency || null,
         target_role: targetRole || null,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
       },
       { onConflict: "user_id" }
     );
+
+    if (firstUpsert.error?.message.includes("display_name")) {
+      await supabase.from("user_profiles").upsert(
+        {
+          user_id: data.user.id,
+          track_type: trackType,
+          formation_code: formation.code,
+          target_agency: targetAgency || null,
+          target_role: targetRole || null,
+          updated_at: now,
+        },
+        { onConflict: "user_id" }
+      );
+    }
+
     redirect("/dashboard");
   }
 
   return {
     message:
-      "Pendaftaran berhasil. Periksa inbox email kamu untuk verifikasi akun sebelum masuk.",
+      "Pendaftaran berhasil. Periksa inbox atau folder spam email kamu untuk verifikasi akun sebelum masuk.",
+  };
+}
+
+export async function resendVerificationEmail(
+  rawEmail: string
+): Promise<AuthActionResult> {
+  const email = rawEmail.trim().toLowerCase();
+  if (!email) {
+    return { error: "Masukkan email terlebih dahulu untuk kirim ulang verifikasi." };
+  }
+
+  let supabase;
+  try {
+    supabase = await createClient();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Konfigurasi gagal";
+    return { error: `[auth/resend] ${message}` };
+  }
+
+  const origin = await resolveOrigin();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email,
+    options: {
+      emailRedirectTo: `${origin}/auth/callback`,
+    },
+  });
+
+  if (error) {
+    if (isRateLimitError(error)) {
+      return {
+        code: "rate_limited",
+        error:
+          "Batas kirim email tercapai. Tunggu beberapa menit lalu coba lagi.",
+      };
+    }
+
+    return {
+      error: `[auth/resend] Gagal mengirim ulang verifikasi: ${error.message}`,
+    };
+  }
+
+  return {
+    message:
+      "Email verifikasi baru sudah dikirim. Periksa inbox atau folder spam kamu.",
   };
 }
 

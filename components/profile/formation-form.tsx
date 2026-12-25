@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Loader2, Save } from "lucide-react";
+import { CheckCircle2, Loader2, Save, Target } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,9 +26,6 @@ interface FormationFormProps {
 
 export function FormationForm({ initialProfile }: FormationFormProps) {
   const router = useRouter();
-  const [displayName, setDisplayName] = React.useState<string>(
-    initialProfile?.displayName ?? ""
-  );
   const [trackType, setTrackType] = React.useState<TrackType>(
     initialProfile?.trackType ?? "umum"
   );
@@ -67,7 +64,6 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
 
     void run(async () => {
       const res = await saveUserFormationProfile({
-        displayName,
         trackType,
         formationCode,
         targetAgency,
@@ -85,7 +81,25 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form
+      onSubmit={handleSubmit}
+      className="rounded-3xl border border-[var(--border)] bg-[var(--bg)] p-6 sm:p-7 space-y-7 card-elevated"
+    >
+      <div className="flex items-center gap-3">
+        <span className="h-10 w-10 rounded-xl bg-[var(--surface-tint)] text-[var(--accent)] flex items-center justify-center shrink-0">
+          <Target className="h-5 w-5" />
+        </span>
+        <div>
+          <h2 className="font-display text-lg sm:text-xl font-extrabold tracking-tight">
+            Target Formasi &amp; Passing Grade
+          </h2>
+          <p className="text-sm text-[var(--text-muted)]">
+            Jalur kebutuhan mengatur ambang batas SKD; jabatan menyesuaikan
+            materi dan latihan SKB.
+          </p>
+        </div>
+      </div>
+
       {error ? (
         <div
           role="alert"
@@ -106,16 +120,16 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
         </div>
       ) : null}
 
-      {/* 1. Jalur Kebutuhan (Memengaruhi Passing Grade SKD) */}
+      {/* 1. Jalur Kebutuhan */}
       <section className="space-y-3">
         <div>
-          <h2 className="text-sm font-semibold">1. Jalur Kebutuhan</h2>
+          <h3 className="text-sm font-bold">1. Jalur Kebutuhan</h3>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Menentukan ambang batas kelulusan SKD.
+            Menentukan ambang batas kelulusan SKD sesuai KepmenPANRB terbaru.
           </p>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {SELECTION_TRACKS.map((t) => {
             const active = trackType === t.code;
             return (
@@ -128,13 +142,13 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
                   setSaved(false);
                 }}
                 className={cn(
-                  "rounded-xl border p-3.5 text-left transition-colors",
+                  "rounded-2xl border p-4 text-left transition-colors",
                   active
-                    ? "border-[var(--accent)] bg-[var(--surface)]"
+                    ? "border-[var(--accent)] bg-[var(--surface-tint)]"
                     : "border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface)]"
                 )}
               >
-                <p className="text-sm font-semibold">{t.label}</p>
+                <p className="text-sm font-bold">{t.label}</p>
                 <p className="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
                   {t.passingSummary}
                 </p>
@@ -144,17 +158,16 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
         </div>
       </section>
 
-      {/* 2. Rumpun Jabatan & Formasi Sesuai SSCASN (Menentukan Fokus SKB) */}
+      {/* 2. Jabatan / Formasi Target SSCASN */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold">
-              2. Jabatan / Formasi Target Sesuai SSCASN (Menentukan Materi &amp;
-              Soal SKB)
-            </h2>
+            <h3 className="text-sm font-bold">
+              2. Jabatan / Formasi Target (Sesuai SSCASN)
+            </h3>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Dikelompokkan berdasarkan rumpun jabatan di portal SSCASN
-              (Tenaga Teknis, Kesehatan, dan Pendidik).
+              Dikelompokkan berdasarkan rumpun Tenaga Teknis, Kesehatan, dan
+              Pendidik.
             </p>
           </div>
           <Input
@@ -173,10 +186,10 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
             if (items.length === 0) return null;
             return (
               <div key={group} className="space-y-2.5">
-                <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+                <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
                   {group}
                 </p>
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {items.map((f) => {
                     const active = formationCode === f.code;
                     return (
@@ -189,20 +202,20 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
                           setSaved(false);
                         }}
                         className={cn(
-                          "rounded-xl border p-3.5 text-left transition-colors flex flex-col justify-between gap-2",
+                          "rounded-2xl border p-4 text-left transition-colors flex flex-col justify-between gap-2.5",
                           active
-                            ? "border-[var(--accent)] bg-[var(--surface)]"
+                            ? "border-[var(--accent)] bg-[var(--surface-tint)]"
                             : "border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface)]"
                         )}
                       >
                         <div className="space-y-1">
-                          <span className="text-xs font-semibold leading-snug block">
+                          <span className="text-sm font-bold leading-snug block">
                             {f.name}
                           </span>
-                          <p className="text-[11px] text-[var(--text-muted)]">
+                          <p className="text-xs text-[var(--text-muted)]">
                             Instansi: {f.exampleAgencies}
                           </p>
-                          <p className="text-[11px] text-[var(--text-muted)] line-clamp-2">
+                          <p className="text-xs text-[var(--text-muted)] line-clamp-2">
                             SKB: {f.skbFocus}
                           </p>
                         </div>
@@ -221,34 +234,16 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
         </div>
       </section>
 
-      {/* 3. Nama Peringkat & Detail Target (Opsional) */}
-      <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
-        <p className="text-sm font-semibold">
-          3. Nama Peringkat &amp; Detail Target (Opsional)
+      {/* 3. Detail Instansi & Jabatan Target (Opsional) */}
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-3">
+        <p className="text-sm font-bold">
+          3. Catatan Instansi &amp; Jabatan Target (Opsional)
         </p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1">
-            <label
-              htmlFor="display-name"
-              className="text-xs font-medium text-[var(--text)]"
-            >
-              Nama di Papan Peringkat
-            </label>
-            <Input
-              id="display-name"
-              value={displayName}
-              onChange={(e) => {
-                setDisplayName(e.target.value);
-                setSaved(false);
-              }}
-              placeholder="Nama tampilanmu"
-              disabled={isLocked}
-            />
-          </div>
-          <div className="space-y-1">
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <div className="space-y-1.5">
             <label
               htmlFor="target-agency"
-              className="text-xs font-medium text-[var(--text)]"
+              className="text-sm font-semibold text-[var(--text)]"
             >
               Instansi Target
             </label>
@@ -263,10 +258,10 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
               disabled={isLocked}
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label
               htmlFor="target-role"
-              className="text-xs font-medium text-[var(--text)]"
+              className="text-sm font-semibold text-[var(--text)]"
             >
               Jabatan Target
             </label>
@@ -285,16 +280,17 @@ export function FormationForm({ initialProfile }: FormationFormProps) {
       </section>
 
       {/* Ringkasan & Tombol Simpan */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-0.5 text-xs">
-          <p className="font-semibold text-[var(--text)]">
-            {selectedFormation?.name ?? "Belum dipilih"} ({selectedTrack.shortLabel})
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-0.5 text-sm">
+          <p className="font-bold text-[var(--text)]">
+            {selectedFormation?.name ?? "Belum dipilih"} (
+            {selectedTrack.shortLabel})
           </p>
-          <p className="text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)]">
             Target SKD: {selectedTrack.passingSummary}
           </p>
         </div>
-        <Button type="submit" variant="secondary" disabled={isLocked}>
+        <Button type="submit" variant="primary" disabled={isLocked}>
           {isLocked ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (

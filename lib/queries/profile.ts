@@ -38,8 +38,11 @@ export const getCurrentUserProfile = cache(
       if (!user) return null;
 
       const meta = user.user_metadata as Record<string, unknown> | undefined;
-      const metaName =
+      const metaUsername =
+        typeof meta?.username === "string" ? meta.username.trim() : "";
+      const metaFullName =
         typeof meta?.full_name === "string" ? meta.full_name.trim() : "";
+      const metaName = metaUsername || metaFullName;
 
       const primary = await supabase
         .from("user_profiles")
@@ -77,7 +80,7 @@ export const getCurrentUserProfile = cache(
           : "umum";
         return {
           userId: user.id,
-          displayName: data.display_name ?? metaName,
+          displayName: data.display_name?.trim() || metaName,
           trackType,
           track: getTrackMeta(trackType),
           formationCode: data.formation_code,
@@ -104,9 +107,10 @@ export const getCurrentUserProfile = cache(
 
       // Sinkronkan diam-diam ke tabel user_profiles jika tabel sudah tersedia
       if (!error) {
-        await supabase.from("user_profiles").upsert(
+        const syncRes = await supabase.from("user_profiles").upsert(
           {
             user_id: user.id,
+            display_name: metaName || null,
             track_type: trackType,
             formation_code: metaFormation,
             target_agency: targetAgency || null,
@@ -115,6 +119,19 @@ export const getCurrentUserProfile = cache(
           },
           { onConflict: "user_id" }
         );
+        if (syncRes.error?.message.includes("display_name")) {
+          await supabase.from("user_profiles").upsert(
+            {
+              user_id: user.id,
+              track_type: trackType,
+              formation_code: metaFormation,
+              target_agency: targetAgency || null,
+              target_role: targetRole || null,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "user_id" }
+          );
+        }
       }
 
       return {

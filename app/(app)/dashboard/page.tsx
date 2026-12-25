@@ -5,17 +5,7 @@ import { SKD_DEFAULTS } from "@/lib/constants";
 import { getDashboardStats } from "@/lib/queries/dashboard";
 import { getCurrentUserProfile } from "@/lib/queries/profile";
 import { getCurrentUser } from "@/lib/supabase/auth";
-
-function resolveUserName(
-  displayName?: string | null,
-  metaName?: unknown,
-  email?: string | null
-): string {
-  if (displayName?.trim()) return displayName.trim();
-  if (typeof metaName === "string" && metaName.trim()) return metaName.trim();
-  if (email?.trim()) return email.split("@")[0];
-  return "Pejuang ASN";
-}
+import { resolveDisplayName } from "@/lib/username";
 
 export default async function DashboardPage() {
   const [stats, profile, user] = await Promise.all([
@@ -24,11 +14,11 @@ export default async function DashboardPage() {
     getCurrentUser(),
   ]);
 
-  const userName = resolveUserName(
-    profile?.displayName,
-    user?.user_metadata?.full_name,
-    user?.email
-  );
+  const userName = resolveDisplayName({
+    profileName: profile?.displayName,
+    metadata: user?.user_metadata as Record<string, unknown> | undefined,
+    email: user?.email,
+  });
 
   const activeAttempt = stats.recentAttempts.find(
     (a) => a.status === "in_progress"
