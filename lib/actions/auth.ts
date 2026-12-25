@@ -122,6 +122,7 @@ export async function signUpWithEmail(
     .trim()
     .toLowerCase();
   const password = String(formData.get("password") ?? "");
+  const confirmPassword = String(formData.get("confirm_password") ?? "");
   const trackRaw = String(formData.get("track_type") ?? "umum").trim();
   const formationCode = String(formData.get("formation_code") ?? "").trim();
   const targetAgency = String(formData.get("target_agency") ?? "")
@@ -141,6 +142,10 @@ export async function signUpWithEmail(
 
   if (password.length < 6) {
     return { error: "Password minimal 6 karakter." };
+  }
+
+  if (password !== confirmPassword) {
+    return { error: "Konfirmasi password tidak cocok dengan password." };
   }
 
   const formation = getFormationByCode(formationCode);

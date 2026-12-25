@@ -1,7 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Loader2, LogIn, Mail, UserPlus } from "lucide-react";
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  LogIn,
+  Mail,
+  UserPlus,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useActionLock } from "@/hooks/use-action-lock";
@@ -28,14 +36,23 @@ interface LoginFormProps {
 export function LoginForm({ nextPath, initialError }: LoginFormProps) {
   const [mode, setMode] = React.useState<"login" | "register">("login");
   const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [error, setError] = React.useState<string | null>(initialError ?? null);
   const [errorCode, setErrorCode] =
     React.useState<AuthActionResult["code"]>(undefined);
   const [message, setMessage] = React.useState<string | null>(null);
   const { isLocked, run } = useActionLock();
 
+  const passwordMismatch =
+    mode === "register" &&
+    confirmPassword.length > 0 &&
+    password !== confirmPassword;
+
   function switchMode(nextMode: "login" | "register") {
     setMode(nextMode);
+    setConfirmPassword("");
     setError(null);
     setErrorCode(undefined);
     setMessage(null);
@@ -43,11 +60,17 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    formData.set("next", nextPath);
     setError(null);
     setErrorCode(undefined);
     setMessage(null);
+
+    if (mode === "register" && password !== confirmPassword) {
+      setError("Konfirmasi password tidak cocok dengan password.");
+      return;
+    }
+
+    const formData = new FormData(e.currentTarget);
+    formData.set("next", nextPath);
 
     void run(async () => {
       const action = mode === "login" ? signInWithEmail : signUpWithEmail;
@@ -195,25 +218,76 @@ export function LoginForm({ nextPath, initialError }: LoginFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <label
-            htmlFor="password"
-            className="text-sm font-semibold text-[var(--text)]"
-          >
-            Password
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="password"
+              className="text-sm font-semibold text-[var(--text)]"
+            >
+              Password
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
+              tabIndex={-1}
+            >
+              {showPassword ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" />
+                  Sembunyikan
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" />
+                  Tampilkan
+                </>
+              )}
+            </button>
+          </div>
           <Input
             id="password"
             name="password"
-            type="password"
+            type={showPassword ? "text" : "password"}
             autoComplete={
               mode === "login" ? "current-password" : "new-password"
             }
             placeholder="Minimal 6 karakter"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             minLength={mode === "register" ? 6 : undefined}
             required
             disabled={isLocked}
           />
         </div>
+
+        {mode === "register" ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="confirm_password"
+              className="text-sm font-semibold text-[var(--text)]"
+            >
+              Konfirmasi Password
+            </label>
+            <Input
+              id="confirm_password"
+              name="confirm_password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="Ulangi password kamu"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              minLength={6}
+              required
+              disabled={isLocked}
+              aria-invalid={passwordMismatch}
+            />
+            {passwordMismatch ? (
+              <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                Konfirmasi password belum cocok.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         {mode === "register" ? (
           <div className="space-y-3.5 pt-3 border-t border-[var(--border)]">
